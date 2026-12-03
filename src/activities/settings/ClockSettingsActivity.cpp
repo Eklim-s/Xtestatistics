@@ -24,11 +24,12 @@ enum MenuItem {
   ITEM_FORMAT,
   ITEM_SHOW_ON_HOME,
   ITEM_SYNC,
+  ITEM_DATE,
 };
 
 const StrId menuNames[ClockSettingsActivity::ITEM_COUNT] = {
     StrId::STR_TIMEZONE,        StrId::STR_CLOCK_DST,      StrId::STR_CLOCK_FORMAT,
-    StrId::STR_CLOCK_IN_HEADER, StrId::STR_CLOCK_SYNC_NOW,
+    StrId::STR_CLOCK_IN_HEADER, StrId::STR_CLOCK_SYNC_NOW, StrId::STR_DATE,
 };
 
 const StrId dstNames[CrossPointSettings::CLOCK_DST_MODE_COUNT] = {StrId::STR_CLOCK_DST_AUTO, StrId::STR_STATE_ON,
@@ -89,23 +90,18 @@ void ClockSettingsActivity::buildScreen(UiScreen& screen) {
                                                 static_cast<int16_t>(metrics.buttonHintsHeight), 0});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
-  // Every value is a flash/translation string or the member time buffer, so
+  // Values use flash/translation strings or member buffers, so
   // the render pass allocates nothing.
   rowItems_[ITEM_TIMEZONE].value = timezones::table()[timezones::activeIndex()].name;
   const uint8_t dst = SETTINGS.clockDst < CrossPointSettings::CLOCK_DST_MODE_COUNT ? SETTINGS.clockDst : uint8_t{0};
   rowItems_[ITEM_DST].value = I18N.get(dstNames[dst]);
   rowItems_[ITEM_FORMAT].value = SETTINGS.clockFormat == 1 ? tr(STR_CLOCK_FORMAT_12H) : tr(STR_CLOCK_FORMAT_24H);
   GUI.setCheckboxRow(rowItems_[ITEM_SHOW_ON_HOME], SETTINGS.clockShowInHeader);
-  // Show the RTC date too, so a correct hour cannot hide an incorrect day.
-  struct tm local{};
-  char time[9];
-  if (halClock.localTime(local) && halClock.formatTime(time, sizeof(time), SETTINGS.clockFormat == 1)) {
-    snprintf(syncTime_, sizeof(syncTime_), "%04d-%02d-%02d %s", local.tm_year + 1900, local.tm_mon + 1,
-             local.tm_mday, time);
-    rowItems_[ITEM_SYNC].value = syncTime_;
-  } else {
-    rowItems_[ITEM_SYNC].value = tr(STR_NOT_SET);
-  }
+  // The sync row's value is the current time itself: it confirms the sync,
+  // previews format/zone changes, and reads "Not Set" without a valid RTC date.
+  rowItems_[ITEM_SYNC].value =
+      halClock.formatTime(syncTime_, sizeof(syncTime_), SETTINGS.clockFormat == 1) ? syncTime_ : tr(STR_NOT_SET);
+  rowItems_[ITEM_DATE].value = halClock.formatDate(date_, sizeof(date_)) ? date_ : tr(STR_NOT_SET);
 
   fui::ListProps props;
   props.items = rowItems_;
@@ -118,4 +114,3 @@ void ClockSettingsActivity::buildScreen(UiScreen& screen) {
   syncListViewport(screen, props);
   screen.list(props);
 }
-
