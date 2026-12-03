@@ -1,9 +1,10 @@
 #pragma once
 
+#include <fcntl.h>
+
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
-#include <fcntl.h>
 #include <map>
 #include <string>
 #include <utility>
@@ -118,8 +119,6 @@ class HalStorage {
     statsTest::files.erase(from);
     return true;
   }
-  bool replaceFile(const char* from, const char* to) {
-    return (!exists(to) || remove(to)) && rename(from, to);
-  }
+  bool replaceFile(const char* from, const char* to) { return (!exists(to) || remove(to)) && rename(from, to); }
 };
 #define Storage HalStorage::getInstance()

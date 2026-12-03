@@ -107,6 +107,7 @@
   .book-row:last-child { border-bottom: none; }
   .book-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
   .book-time { font-weight: 600; color: var(--accent2); }
+  .book-detail { display: block; font-size: 12px; opacity: 0.7; }
   .loading { text-align: center; padding: 40px; color: var(--muted); }
   .no-data { text-align: center; padding: 30px; color: var(--muted); font-style: italic; }
 </style>
@@ -232,6 +233,7 @@ function renderStats(sessions, aggregate) {
     bookMin[bookKey] = (bookMin[bookKey] || 0) + dur;
     bookNames[bookKey] = book;
   });
+  var progress = bookProgress(sessions);
 
    var aggregateSeconds = Number(aggregate.seconds);
    var aggregateDays = Number(aggregate.days);
@@ -346,9 +348,56 @@ function renderStats(sessions, aggregate) {
     var h = Math.floor(mins / 60);
     var m = mins % 60;
     var time = h > 0 ? h + 'h ' + m + 'm' : m + 'm';
-     return '<div class="book-row"><span class="book-name">' + escapeHtml(bookNames[b[0]] || b[0]) + '</span><span class="book-time">' + time + '</span></div>';
+     var info = progress[b[0]];
+     var detail = info ? '<span class="book-detail">' + escapeHtml(progressText(info)) + '</span>' : '';
+     return '<div class="book-row"><span class="book-name">' + escapeHtml(bookNames[b[0]] || b[0]) + detail +
+       '</span><span class="book-time">' + time + '</span></div>';
   }).join('');
   document.getElementById('book-list').innerHTML = bookHtml || '<div class="no-data" style="padding:10px">No books recorded</div>';
+}
+
+// Progress is stored in basis points (0..10000) at the start and end of each session.
+var MAX_BP_PER_HOUR = 5000;
+function validBp(value) { return Number.isSafeInteger(value) && value >= 0 && value <= 10000; }
+
+function bookProgress(sessions) {
+  var books = Object.create(null);
+  sessions.forEach(function(s) {
+    var sb = Number(s.sb), eb = Number(s.eb), dur = Number(s.d), start = Number(s.s);
+    if (!validBp(sb) || !validBp(eb) || !Number.isSafeInteger(dur) || dur <= 0) return;
+    var path = typeof s.b === 'string' && s.b ? s.b : 'Unknown';
+    var key = typeof s.doc === 'string' && s.doc ? s.doc : path;
+    var book = books[key] || (books[key] = { seconds: 0, gainedBp: 0, lastBp: 0, lastStart: -1 });
+    // Only plausible forward reading counts toward speed: no jumps back, and
+    // no jumps ahead (e.g. via the table of contents) faster than 50%/h.
+    if (eb > sb && (eb - sb) * 3600 <= MAX_BP_PER_HOUR * dur) {
+      book.seconds += dur;
+      book.gainedBp += eb - sb;
+    }
+    if (start >= book.lastStart) {
+      book.lastStart = start;
+      book.lastBp = eb;
+    }
+  });
+  Object.keys(books).forEach(function(key) {
+    var book = books[key];
+    book.percent = Math.floor(book.lastBp / 100);
+    // Ignore speeds from under 10 minutes of forward reading; they swing too much.
+    book.bpPerHour = book.seconds >= 600 ? book.gainedBp * 3600 / book.seconds : 0;
+    book.minutesLeft = book.bpPerHour > 0 && book.lastBp < 10000 ?
+      Math.ceil((10000 - book.lastBp) / book.bpPerHour * 60) : null;
+  });
+  return books;
+}
+
+function progressText(info) {
+  var text = info.percent + '%';
+  if (info.bpPerHour > 0) text += ' \u00b7 ' + (info.bpPerHour / 100).toFixed(1) + '%/h';
+  if (info.minutesLeft !== null) {
+    var h = Math.floor(info.minutesLeft / 60), m = info.minutesLeft % 60;
+    text += ' \u00b7 ~' + (h > 0 ? h + 'h ' + m + 'm' : m + 'm') + ' left';
+  }
+  return text;
 }
 
 function escapeHtml(value) {

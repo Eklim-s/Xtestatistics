@@ -24,7 +24,7 @@ void StatisticsActivity::onEnter() {
   const int64_t trustedNow = trustedtime::trustedNow();
   const int64_t now = trustedNow > 0 ? trustedNow : static_cast<int64_t>(time(nullptr));
   displayEpoch = static_cast<time_t>(now);
-  summary = ReadingStats::analyze(366, now);  // up to one year of daily data
+  summary = ReadingStats::analyze(CHART_DAYS, now);
   dataLoaded = true;
   requestUpdate();
 }
@@ -213,8 +213,7 @@ int StatisticsActivity::drawMonthGrid(int y) {
   const int totalRows = (firstDow + daysInMonth - 2) / 7 + 1;
   const int cellGap = 1;
   const int gy = y + lineH + 2;
-  const int cellSize = std::min((contentW - 8) / 7 - cellGap,
-                                (contentBottom - gy) / totalRows - cellGap);
+  const int cellSize = std::min((contentW - 8) / 7 - cellGap, (contentBottom - gy) / totalRows - cellGap);
   if (cellSize < lineH + 2) return y;
   const int gridLeft = contentLeft + (contentW - 7 * (cellSize + cellGap)) / 2;
   static const char* DOW = "MTWTFSS";
@@ -244,4 +243,3 @@ int StatisticsActivity::drawMonthGrid(int y) {
 
   return y + totalRows * (cellSize + cellGap) + 10;
 }
-

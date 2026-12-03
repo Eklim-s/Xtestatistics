@@ -58,6 +58,30 @@ sandbox.addSession(halfOpen, midnight - 600, midnight, 600);
 assert.deepEqual(Object.keys(halfOpen), ['2026-10-01'],
   'An endpoint at midnight must not add an unread day');
 assert.match(node('book-list').innerHTML, /Unknown/);
+
+// 20 min moved 10% -> 30%/h; the newest session sets progress, a jump back does not count as speed.
+const progress = sandbox.bookProgress([
+  { s: midnight, d: 600, sb: 1000, eb: 1500, doc: 'a' },
+  { s: midnight + 3600, d: 600, sb: 1500, eb: 2000, doc: 'a' },
+  { s: midnight + 7200, d: 300, sb: 2000, eb: 1000, doc: 'a' },
+  { s: midnight, d: 60, sb: 0, eb: 100, doc: 'short' },
+  { s: midnight, d: 60, sb: 'x', eb: 20000, doc: 'bad' },
+]);
+assert.equal(progress.a.percent, 10);
+assert.equal(progress.a.bpPerHour, 3000);
+assert.equal(progress.a.minutesLeft, 180);
+assert.equal(sandbox.progressText(progress.a), '10% · 30.0%/h · ~3h 0m left');
+assert.equal(progress.short.bpPerHour, 0, 'Under 10 minutes of reading gives no speed');
+assert.equal(sandbox.progressText(progress.short), '1%');
+assert.equal(progress.bad, undefined, 'Invalid progress fields are ignored');
+const jump = sandbox.bookProgress([
+  { s: midnight, d: 1200, sb: 0, eb: 1000, doc: 'j' },
+  { s: midnight + 3600, d: 900, sb: 1000, eb: 8000, doc: 'j' },
+]);
+assert.equal(jump.j.bpPerHour, 3000, 'A table-of-contents jump ahead must not inflate speed');
+assert.equal(jump.j.percent, 80);
+sandbox.renderStats([{ s: midnight, e: midnight + 1200, d: 1200, sb: 0, eb: 1000, b: '/Books/Dune.epub' }], aggregate);
+assert.match(node('book-list').innerHTML, /Dune<span class="book-detail">10% · 30.0%\/h · ~3h 0m left<\/span>/);
 assert.equal((node('bar-chart').innerHTML.match(/class="bar-col"/g) || []).length, 7);
 
 async function checkSummaryCard() {

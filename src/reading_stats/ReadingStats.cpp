@@ -11,7 +11,6 @@
 #include <ctime>
 #include <limits>
 #include <map>
-#include <numeric>
 #include <vector>
 
 namespace {
@@ -912,129 +911,24 @@ ReadingStatsSummary analyze(int maxDays, int64_t todayEpoch) {
     haveAggregate = buildLegacyDates(&aggregate);
   if (!haveAggregate && (Storage.exists(SUMMARY_FILE) || Storage.exists(STATS_FILE))) return sum;
   sum.available = true;
+  if (!haveAggregate) return sum;  // No history files yet.
 
-  if (daySeconds.empty()) {
-    if (haveAggregate) {
-      sum.totalMinutes = static_cast<int>(aggregate.totalSeconds / 60);
-      sum.totalDays = aggregate.totalDays;
-      sum.averageMinutes = sum.totalDays > 0 ? sum.totalMinutes / sum.totalDays : 0;
-      int y, m, d;
-      epochToYmd(todayEpoch, y, m, d);
-      const int todayKey = ymdKey(y, m, d);
-      sum.streakDays =
-          aggregate.lastDay == todayKey || aggregate.lastDay == previousDayKey(todayKey) ? aggregate.currentStreak : 0;
-      sum.recordStreakDays = aggregate.recordStreak;
-    }
-    return sum;
-  }
+  // Totals and streaks come from the aggregate; the day window only feeds the charts.
+  int y, m, d;
+  epochToYmd(todayEpoch, y, m, d);
+  const int todayKey = ymdKey(y, m, d);
+  sum.totalMinutes = static_cast<int>(aggregate.totalSeconds / 60);
+  sum.totalDays = aggregate.totalDays;
+  sum.averageMinutes = sum.totalDays > 0 ? sum.totalMinutes / sum.totalDays : 0;
+  sum.streakDays =
+      aggregate.lastDay == todayKey || aggregate.lastDay == previousDayKey(todayKey) ? aggregate.currentStreak : 0;
+  sum.recordStreakDays = aggregate.recordStreak;
 
-  // Convert per-day seconds → minutes, collect into daily vector.
-  int todayY, todayM, todayD;
-  epochToYmd(todayEpoch, todayY, todayM, todayD);
-  int todayKey = ymdKey(todayY, todayM, todayD);
-
-  // Sort by key ascending, keep up to maxDays most recent.
-  sum.daily.reserve(maxDays > 0 ? std::min(daySeconds.size(), static_cast<size_t>(maxDays)) : daySeconds.size());
-  int count = 0;
-  for (auto it = daySeconds.rbegin(); it != daySeconds.rend() && (maxDays == 0 || count < maxDays); ++it, ++count) {
-    int key = it->first;
-    int mins = static_cast<int>(it->second / 60);
-    DailyEntry de;
-    de.year = key / 10000;
-    de.month = (key / 100) % 100;
-    de.day = key % 100;
-    de.minutes = mins;
-    // Will be reversed later; store in descending order first.
-    sum.daily.push_back(de);
-
-    if (key == todayKey) {
-      sum.todayMinutes = mins;
-    }
-  }
-  // Reverse to ascending.
-  std::reverse(sum.daily.begin(), sum.daily.end());
-
-  // Compute totals.
-  const int64_t totalSeconds =
-      std::accumulate(daySeconds.begin(), daySeconds.end(), int64_t{0},
-                      [](const int64_t total, const auto& entry) { return total + entry.second; });
-  sum.totalMinutes = static_cast<int>(totalSeconds / 60);
-  sum.totalDays = static_cast<int>(daySeconds.size());
-  if (sum.totalDays > 0) {
-    sum.averageMinutes = sum.totalMinutes / sum.totalDays;
-  }
-
-  // Streak computation: count consecutive days ending yesterday.
-  // yesterdayKey = todayKey - 1
-  int yesterdayKey;
-  {
-    int yd = todayD - 1;
-    int ym = todayM;
-    int yy = todayY;
-    if (yd < 1) {
-      ym--;
-      if (ym < 1) {
-        ym = 12;
-        yy--;
-      }
-      // Days in previous month
-      static const int md[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-      yd = md[ym - 1];
-      if (ym == 2 && (yy % 4 == 0 && (yy % 100 != 0 || yy % 400 == 0))) yd = 29;
-    }
-    yesterdayKey = ymdKey(yy, ym, yd);
-  }
-
-  // Current streak includes today when today has reading; otherwise it ends yesterday.
-  int streak = 0;
-  const auto todayIt = daySeconds.find(todayKey);
-  int cursor = todayIt != daySeconds.end() && todayIt->second > 0 ? todayKey : yesterdayKey;
-  while (daySeconds.find(cursor) != daySeconds.end() && daySeconds[cursor] > 0) {
-    streak++;
-    // Move cursor back one day.
-    int cd = cursor % 100;
-    int cm = (cursor / 100) % 100;
-    int cy = cursor / 10000;
-    cd--;
-    if (cd < 1) {
-      cm--;
-      if (cm < 1) {
-        cm = 12;
-        cy--;
-      }
-      static const int md[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-      cd = md[cm - 1];
-      if (cm == 2 && (cy % 4 == 0 && (cy % 100 != 0 || cy % 400 == 0))) cd = 29;
-    }
-    cursor = ymdKey(cy, cm, cd);
-  }
-  sum.streakDays = streak;
-
-  int record = 0;
-  int run = 0;
-  int prev = 0;
-  for (const auto& day : daySeconds) {
-    const int k = day.first;
-    if (prev == 0 || k == prev) {
-      run = 1;
-    } else if (k == nextDayKey(prev)) {
-      run++;
-    } else {
-      if (run > record) record = run;
-      run = 1;
-    }
-    prev = k;
-  }
-  if (run > record) record = run;
-  sum.recordStreakDays = record;
-
-  if (haveAggregate) {
-    sum.totalMinutes = static_cast<int>(aggregate.totalSeconds / 60);
-    sum.totalDays = aggregate.totalDays;
-    sum.averageMinutes = sum.totalDays > 0 ? sum.totalMinutes / sum.totalDays : 0;
-    sum.streakDays =
-        aggregate.lastDay == todayKey || aggregate.lastDay == previousDayKey(todayKey) ? aggregate.currentStreak : 0;
-    sum.recordStreakDays = aggregate.recordStreak;
+  sum.daily.reserve(daySeconds.size());
+  for (const auto& [key, seconds] : daySeconds) {
+    const int minutes = static_cast<int>(seconds / 60);
+    sum.daily.push_back({key / 10000, key / 100 % 100, key % 100, minutes});
+    if (key == todayKey) sum.todayMinutes = minutes;
   }
 
   return sum;

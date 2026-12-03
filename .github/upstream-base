@@ -1,0 +1,7 @@
+# Upstream snapshot this fork was created from (commit 13038e8 has no shared history).
+# Update UPSTREAM_BASE and SDK_BASE after each upstream sync. See docs/fork/upstream-sync.md.
+UPSTREAM_REPO=https://github.com/crosspoint-reader/crosspoint-reader.git
+UPSTREAM_BRANCH=develop
+UPSTREAM_BASE=c201af437af297f64e75c5feee5217130183fb2b
+SDK_REPO=https://github.com/Free-Ink/freeink-sdk.git
+SDK_BASE=425d200a8ea447326b4b9696e4e47dc84ad9d7f6

@@ -2,16 +2,70 @@ name: Build Firmware
 
 on:
   push:
-    branches: [main, fix/reading-stats-recovery]
+    branches: ['**']
+  pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  host-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build host unit tests
+        run: |
+          cmake -S test -B .cache/host-tests
+          cmake --build .cache/host-tests --parallel 4
+
+      - name: Run host unit tests
+        run: ctest --test-dir .cache/host-tests --output-on-failure
+
+      - name: Run reading-stats and clock checks
+        run: |
+          node test/reading_stats/viewer.test.cjs
+          python test/test_hal_clock.py
+          python test/test_trusted_time.py
+
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install clang-format 21
+        run: pip install 'clang-format==21.*'
+
+      # freeink-sdk is vendored with its own style, so only firmware code is checked.
+      - name: Check formatting
+        run: |
+          ./bin/clang-format-fix
+          git diff --exit-code -- . ':(exclude)freeink-sdk'
+
+  build:
+    needs: [host-tests, format]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
           fetch-depth: 1
 
       - uses: actions/setup-python@v5

@@ -21,6 +21,8 @@ class StatisticsActivity final : public Activity {
 
   // Layout helpers.
   static constexpr int MARGIN = 8;
+  // Charts need the current month and last 7 days; 42 keeps slack for future-dated sessions.
+  static constexpr int CHART_DAYS = 42;
   static constexpr int ROW_H = 16;
   int screenW = 0;
   int screenH = 0;

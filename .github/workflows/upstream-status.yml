@@ -1,0 +1,38 @@
+name: Upstream Status
+
+# Reports how far this fork is behind CrossPoint Reader. Read-only: it never merges.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Compare with upstream
+        run: |
+          set -euo pipefail
+          . .github/upstream-base
+          git fetch --quiet --filter=blob:none --no-tags "$UPSTREAM_REPO" \
+            "+refs/heads/$UPSTREAM_BRANCH:refs/remotes/upstream/$UPSTREAM_BRANCH"
+          head="refs/remotes/upstream/$UPSTREAM_BRANCH"
+          behind=$(git rev-list --count "$UPSTREAM_BASE..$head")
+          {
+            echo "## Upstream status"
+            echo
+            echo "Base: \`${UPSTREAM_BASE:0:10}\` · upstream \`$UPSTREAM_BRANCH\`: \`$(git rev-parse --short=10 "$head")\`"
+            echo
+            echo "**$behind commits behind.** Sync steps: \`docs/fork/upstream-sync.md\`."
+            echo
+            echo "Latest upstream commits:"
+            echo
+            git log --format='- %ad %s' --date=short --max-count=15 "$UPSTREAM_BASE..$head"
+          } >> "$GITHUB_STEP_SUMMARY"
