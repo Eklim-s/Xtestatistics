@@ -32,6 +32,16 @@ class StatisticsActivity final : public Activity {
   int contentBottom = 0;
   time_t displayEpoch = 0;
 
+  // Day selection; keys are year * 10000 + month * 100 + day.
+  int todayKey = 0;
+  int selectedKey = 0;
+  int shownMonthKey = 0;  // year * 100 + month
+  bool monthLoaded = false;
+  int monthMinutes_[32]{};
+
+  void moveSelection(int days);
+  void loadShownMonth();
+
   int drawHeader(int y);
   int drawStreak(int y);
   int drawKeyStats(int y);

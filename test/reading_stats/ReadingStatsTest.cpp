@@ -342,4 +342,42 @@ TEST_F(ReadingStatsTest, SparseLegacyYearsSkipEmptyCalendarWindows) {
   ASSERT_TRUE(append(epoch(2026, 10, 1)));
   EXPECT_LE(statsTest::readBytes[SESSIONS], originalSize * 4 + 1024);
 }
+
+TEST_F(ReadingStatsTest, MonthMinutesSplitsSessionsAtMonthBoundary) {
+  ASSERT_TRUE(append(epoch(2026, 10, 31, 23, 50), 1200));
+  ASSERT_TRUE(append(epoch(2026, 11, 12), 600));
+  int nov[32];
+  ASSERT_TRUE(ReadingStats::monthMinutes(2026, 11, nov));
+  EXPECT_EQ(nov[1], 10);
+  EXPECT_EQ(nov[12], 10);
+  int oct[32];
+  ASSERT_TRUE(ReadingStats::monthMinutes(2026, 10, oct));
+  EXPECT_EQ(oct[31], 10);
+  EXPECT_EQ(oct[1], 0);
+}
+
+TEST_F(ReadingStatsTest, MonthMinutesEmptyMonthAndReadFailure) {
+  ASSERT_TRUE(append(epoch(2026, 11, 12), 600));
+  int minutes[32];
+  ASSERT_TRUE(ReadingStats::monthMinutes(2025, 1, minutes));
+  for (int day = 0; day < 32; ++day) EXPECT_EQ(minutes[day], 0);
+  statsTest::failRead = SESSIONS;
+  EXPECT_FALSE(ReadingStats::monthMinutes(2026, 11, minutes));
+}
+
+TEST_F(ReadingStatsTest, ShiftDayKeyCrossesMonthsYearsAndLeapDays) {
+  EXPECT_EQ(ReadingStats::shiftDayKey(20260101, -1), 20251231);
+  EXPECT_EQ(ReadingStats::shiftDayKey(20280228, 1), 20280229);
+  EXPECT_EQ(ReadingStats::shiftDayKey(20260303, -7), 20260224);
+  EXPECT_EQ(ReadingStats::shiftDayKey(20261130, 7), 20261207);
+  EXPECT_EQ(ReadingStats::shiftDayKey(20261112, 0), 20261112);
+}
+
+TEST_F(ReadingStatsTest, MonthMinutesSumsSecondsBeforeRounding) {
+  ASSERT_TRUE(append(epoch(2026, 11, 12), 90));
+  ASSERT_TRUE(append(epoch(2026, 11, 12, 14), 90));
+  int nov[32];
+  ASSERT_TRUE(ReadingStats::monthMinutes(2026, 11, nov));
+  EXPECT_EQ(nov[12], 3);
+}
 }  // namespace

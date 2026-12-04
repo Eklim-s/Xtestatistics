@@ -52,4 +52,11 @@ bool appendSession(const char* bookPath, const char* document, int64_t startEpoc
 // todayEpoch: current UNIX timestamp used to compute the streak cutoff.
 ReadingStatsSummary analyze(int maxDays, int64_t todayEpoch);
 
+// Whole minutes read per local day of the month; minutes[1..31] filled, index 0 and unused days are 0.
+// Returns false (all zero) on recovery or read failure.
+bool monthMinutes(int year, int month, int minutes[32]);
+
+// key (YYYYMMDD) moved by `days` calendar days; negative goes back.
+int shiftDayKey(int key, int days);
+
 }  // namespace ReadingStats

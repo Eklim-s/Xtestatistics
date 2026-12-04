@@ -934,4 +934,29 @@ ReadingStatsSummary analyze(int maxDays, int64_t todayEpoch) {
   return sum;
 }
 
+bool monthMinutes(int year, int month, int minutes[32]) {
+  for (int day = 0; day < 32; ++day) minutes[day] = 0;
+  if (!recoverPending()) return false;
+
+  struct Month {
+    int monthKey;
+    int64_t seconds[32];
+  } state{year * 100 + month, {}};
+  if (!readSessionContributions(&state, [](void* context, int key, int64_t seconds) {
+        auto& self = *static_cast<Month*>(context);
+        const int day = key % 100;
+        if (key / 100 == self.monthKey && day >= 1 && day <= 31) self.seconds[day] += seconds;
+      }))
+    return false;
+
+  for (int day = 1; day <= 31; ++day) minutes[day] = static_cast<int>(state.seconds[day] / 60);
+  return true;
+}
+
+int shiftDayKey(int key, int days) {
+  for (; days > 0; --days) key = nextDayKey(key);
+  for (; days < 0; ++days) key = previousDayKey(key);
+  return key;
+}
+
 }  // namespace ReadingStats

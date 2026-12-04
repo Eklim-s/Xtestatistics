@@ -329,6 +329,8 @@ The Settings screen allows you to configure the device's behavior. There are a f
 
 The Statistics screen shows the local date used for its calculations. The seven-day chart includes days without reading. A current streak remains valid through the day after the last reading day and resets after a longer gap. The numbered calendar marks days with at least one accumulated minute. Its cells fit the space above the button hints; on short screens the grid is omitted if readable numbers cannot fit. Reopen Statistics to refresh its date after midnight or clock synchronization.
 
+To see the minutes of one day, move the framed day in the calendar: Left and Right move one day, the side buttons move one week. Moving before the first day of the month opens the previous month, which can take a second or two while the SD card is read. The selection stops at today. The line above the calendar shows the selected day as `YYYY-MM-DD: N min`. Back returns to the home menu.
+
 If sessions were saved with an incorrect system date, correcting the clock affects new sessions only. Keep a backup of `/ReadingStats/sessions.jsonl` before correcting historical entries; the original dates cannot be recovered from the journal alone.
 
 #### 3.6.4 System
